@@ -1,0 +1,47 @@
+WITH order_revenue AS
+(
+SELECT
+order_id,
+SUM(quantity * unit_price) AS revenue
+FROM blinkit_order_items
+GROUP BY order_id
+),
+
+daily_sales AS
+(
+SELECT
+DATE(o.order_date) AS order_day,
+SUM(orv.revenue) AS total_revenue,
+COUNT(o.order_id) AS total_orders
+FROM blinkit_orders o
+JOIN order_revenue orv
+ON o.order_id = orv.order_id
+GROUP BY DATE(o.order_date)
+),
+
+delay_data AS
+(
+SELECT
+DATE(order_date) AS order_day,
+AVG(EXTRACT(EPOCH FROM (actual_delivery_time - promised_delivery_time))/60)
+AS avg_delay_minutes
+FROM blinkit_orders
+GROUP BY DATE(order_date)
+)
+
+SELECT
+m.date,
+m.channel,
+m.campaign_name,
+m.spend,
+d.total_revenue,
+d.total_orders,
+dl.avg_delay_minutes,
+ROUND(d.total_revenue / m.spend,2) AS roas
+
+FROM blinkit_marketing_performance m
+LEFT JOIN daily_sales d
+ON m.date = d.order_day
+
+LEFT JOIN delay_data dl
+ON m.date = dl.order_day
